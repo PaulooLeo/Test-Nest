@@ -1,0 +1,106 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: cni_postgres
+    environment:
+      POSTGRES_USER: cni_admin
+      POSTGRES_PASSWORD: senha_local_segura
+      POSTGRES_DB: cni_database
+    ports:
+      - '5433:5432'
+    volumes:
+      - cni_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cni_admin -d cni_database"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        reservations:
+          cpus: '0.10'
+          memory: 128M
+        limits:
+          cpus: '0.50'
+          memory: 256M
+
+  redis:
+    image: redis:7-alpine
+    container_name: cni_redis
+    ports:
+      - '6379:6379'
+    deploy:
+      resources:
+        reservations:
+          cpus: '0.05'
+          memory: 32M
+        limits:
+          cpus: '0.10'
+          memory: 64M
+
+  cadastro:
+    build:
+      context: .
+      dockerfile: apps/cadastro/Dockerfile
+    container_name: cni_cadastro
+    ports:
+      - '3000:3000'
+    environment:
+      REDIS_HOST: cni_redis
+      REDIS_PORT: 6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    deploy:
+      replicas: 1
+      resources:
+        reservations:
+          cpus: '0.05'
+          memory: 128M
+        limits:
+          cpus: '0.25'
+          memory: 256M
+
+  veiculos:
+    build:
+      context: .
+      dockerfile: apps/veiculos/Dockerfile
+    container_name: cni_veiculos
+    ports:
+      - '3001:3001'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      replicas: 1
+      resources:
+        reservations:
+          cpus: '0.05'
+          memory: 128M
+        limits:
+          cpus: '0.25'
+          memory: 256M
+
+  ingress:
+    image: nginx:alpine
+    container_name: cni_ingress
+    ports:
+      - '80:80'
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - cadastro
+      - veiculos
+    deploy:
+      resources:
+        reservations:
+          cpus: '0.05'
+          memory: 32M
+        limits:
+          cpus: '0.10'
+          memory: 64M
+
+volumes:
+  cni_postgres_data:

@@ -1,0 +1,12 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Veiculo } from './entities/veiculo.entity';
+import { VeiculosController } from './veiculos.controller';
+import { VeiculosService } from './veiculos.service';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([Veiculo])],
+  controllers: [VeiculosController],
+  providers: [VeiculosService],
+})
+export class VeiculosModule {}
